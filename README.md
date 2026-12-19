@@ -1,271 +1,285 @@
-<h1 align="center">
-  <br>
-  <a href="https://cardio-w-tever.vercel.app/index.html"><img src="https://github.com/alhussien-ayman/cardio_WTever/blob/main/assets/img/Logotest.png" alt="Cardiology WTever" width="200"></a>
-  <br>
-  Cardiology WTever
-  <br>
-</h1>
+# Cardiology Department System
+
+**Cardiology WTever is a role-based hospital information system for managing patients, doctors, appointments, reports, and secure doctor-patient communication.**
+
+The system provides digital workflows for a cardiology department: patients can register and maintain health and insurance information, doctors can manage appointments and create medical reports, and administrators can manage department users. The ASP.NET Core API uses JWT authentication and Entity Framework Core with PostgreSQL, while the static frontend is implemented with HTML, CSS, Bootstrap, and JavaScript.
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    Browser["Web browser"]
+    Frontend["Static frontend<br/>HTML, CSS, Bootstrap, JavaScript<br/>Frontend/"]
+    Api["ASP.NET Core API<br/>.NET 9 / Swagger<br/>localhost:5011 or 7028"]
+    Auth["JWT token service<br/>BCrypt password hashing"]
+    Ef["Entity Framework Core"]
+    Db[("PostgreSQL<br/>Neon/Postgres connection")]
+    Uploads[("Local image storage<br/>wwwroot/uploads")]
+    Swagger["Swagger UI<br/>API documentation"]
+    HostedApi["Hosted API<br/>cardiology-department-system.runasp.net"]
+    HostedFrontend["Hosted frontend<br/>cardio-w-tever.vercel.app"]
+
+    Browser --> Frontend
+    Frontend -->|"JSON / multipart requests"| Api
+    Frontend -->|"Currently hard-coded hosted URL"| HostedApi
+    Browser --> HostedFrontend
+    Api --> Auth
+    Api --> Ef
+    Ef --> Db
+    Api --> Uploads
+    Api --> Swagger
+```
+
+### Repository Structure
+
+| Path | Responsibility |
+|---|---|
+| [`BackEnd/Caridology-Department-System/`](BackEnd/Caridology-Department-System/) | .NET solution and backend project |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/Program.cs`](BackEnd/Caridology-Department-System/Caridology-Department-System/Program.cs) | Application entrypoint, dependency injection, JWT, CORS, Swagger, middleware, and database setup |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/Controllers/`](BackEnd/Caridology-Department-System/Caridology-Department-System/Controllers/) | REST controllers for admins, doctors, patients, appointments, messages, and reports |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/Services/`](BackEnd/Caridology-Department-System/Caridology-Department-System/Services/) | Business logic, JWT generation, BCrypt hashing, status handling, image storage, and report operations |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/Models/`](BackEnd/Caridology-Department-System/Caridology-Department-System/Models/) | EF Core entities and `DBContext` |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/Requests/`](BackEnd/Caridology-Department-System/Caridology-Department-System/Requests/) | API request and profile DTOs with validation metadata |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/AutoMappers/`](BackEnd/Caridology-Department-System/Caridology-Department-System/AutoMappers/) | Entity and request/response mapping profiles |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/Migrations/`](BackEnd/Caridology-Department-System/Caridology-Department-System/Migrations/) | PostgreSQL Entity Framework migrations |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/Repository/`](BackEnd/Caridology-Department-System/Caridology-Department-System/Repository/) | Report repository abstraction |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/ValdiationAttributes/`](BackEnd/Caridology-Department-System/Caridology-Department-System/ValdiationAttributes/) | Custom appointment, Egyptian phone, and image-extension validation |
+| [`BackEnd/Caridology-Department-System/Caridology-Department-System/wwwroot/`](BackEnd/Caridology-Department-System/Caridology-Department-System/wwwroot/) | Static file root and uploaded profile images under `uploads/` |
+| [`Frontend/`](Frontend/) | Static web UI, JavaScript API integration, styles, and assets |
+| [`documents/API.md`](documents/API.md) | Detailed endpoint documentation |
+| [`schemas/`](schemas/) | ER and relational database diagrams |
+| [`Caridology-Department-System.sln`](Caridology-Department-System.sln) | Root Visual Studio solution |
+
+## Tech Stack
+
+| Area | Technology |
+|---|---|
+| Backend | C#, ASP.NET Core 9, ASP.NET Core MVC, dependency injection |
+| API & security | REST controllers, JWT bearer authentication, BCrypt.Net, role claims, CORS |
+| Data | Entity Framework Core 9, Npgsql PostgreSQL provider, EF migrations |
+| Mapping & validation | AutoMapper, DataAnnotations, custom validation attributes |
+| API documentation | Swagger/OpenAPI through Swashbuckle, JWT bearer support |
+| Frontend | HTML5, CSS3, Bootstrap, jQuery, vanilla JavaScript |
+| Storage | PostgreSQL plus local `wwwroot/uploads` image storage |
+| Development | Visual Studio / `dotnet` CLI, `dotnet ef` 9.0.4 |
+
+## Core Features & Modules
+
+### Identity and role management
+
+- Separate registration/login flows for patients, doctors, and admins.
+- BCrypt password hashing with an EF Core work factor of 12.
+- JWT claims include user ID, email, first name, surname, role, and token ID.
+- Role lookup is backed by seeded `Admin`, `Doctor`, and `Patient` roles.
+- Account operations support profile retrieval, updates, soft deletion, and listing/searching.
+
+### Patient health profiles
+
+- Personal, family, emergency-contact, insurance, and medical-history fields.
+- Optional blood type, allergies, chronic conditions, previous surgeries, and current medications.
+- Egyptian mobile phone validation and `.jpg`, `.jpeg`, or `.png` profile images.
+- Profile image uploads are saved below `wwwroot/uploads` and returned as Base64 image data.
+
+### Doctor profiles
+
+- Position, experience, salary, gender, address, contact information, and profile image.
+- Searchable/paginated doctor profile lists and account management.
+
+### Appointments
+
+- Patients book confirmed appointments with an existing doctor.
+- Future appointments are allowed up to seven days ahead, excluding today.
+- Valid slots run from 16:00 through 21:30 in 30-minute increments.
+- Rescheduling uses a database transaction: the original appointment becomes postponed and a new confirmed appointment is created.
+- Patients may cancel their own appointments; assigned doctors may mark appointments as completed or missed.
+
+### Medical reports
+
+- Doctors create prescriptions/reports for completed appointments.
+- Reports require a prescription of at least 10 characters.
+- A report repository excludes reports marked as deleted.
+- Reports are retrieved by appointment ID for authenticated users.
 
+### Doctor-patient messaging
 
-# 🫀Cardiology Hospital Information System 
-Welcome to the Cardiology Hospital Information System (HIS) – your gateway to modern, efficient, and patient-centered heart care management.
+- Messaging is scoped through JWT patient/doctor identity claims.
+- Send, retrieve, and soft-delete message operations.
+- The delete operation marks a message as deleted and restricts deletion to an administrator or original sender according to service logic.
 
+## API and Access Overview
 
----
+- **Base URL:** `/api`
+- **Swagger UI:** root URL (`https://localhost:7028/` or `http://localhost:5011/`)
+- **Swagger JSON:** `/swagger/v1/swagger.json`
+- **Authentication:** `Authorization: Bearer <jwt>`
+- **Login:** `POST /api/{Patient|Doctor|Admin}/Login`
+- **Request formats:** `application/json` for login and many operations; `multipart/form-data` for profile creation and updates
+- **Upload limit:** 10 MB per multipart request
+- **Success/error convention:** operation-specific DTO or entity responses; service failures commonly use `ResponseWrapperDto` with `statusCode`, `success`, `message`, and `errors`
 
-### 🚀 **Live Demo**
+### Representative endpoints
 
-👉 [Explore the Live System](https://cardio-w-tever.vercel.app/)
+| Area | Endpoint | Access |
+|---|---|---|
+| Patient | `POST /api/Patient/Register` | Registration |
+| Patient | `GET/PUT /api/Patient/Profile|UpdateProfile` | Patient/Admin profile logic |
+| Doctor | `POST /api/Doctor/CreateDoctor` | Doctor creation |
+| Doctor | `GET/PUT /api/Doctor/Profile|UpdateProfile` | Doctor/Admin profile logic |
+| Admin | `POST /api/Admin/Login` and `POST /api/Admin/CreateAdmin` | Admin |
+| Appointments | `POST /api/Appointment/BookAppointment` | Patient |
+| Appointments | `POST /api/Appointment/RescheduleAppointment` | Patient |
+| Appointments | `POST /api/Appointment/CancelAppointment` | Patient |
+| Appointments | `POST /api/Appointment/MarkAppointment` | Doctor |
+| Appointments | `GET /api/Appointment/GetAppointments` | Authenticated role context |
+| Messages | `GET /api/Message/GetMessages`, `POST /api/Message/SendMessage`, `DELETE /api/Message/Delete` | Doctor/Patient/Admin logic |
+| Reports | `POST /api/Report/CreateReport`, `POST /api/Report/UpdateReport` | Doctor |
+| Reports | `GET /api/Report/GetReport` | Any authenticated user |
 
----
+### Role summary
 
+| Role | Scope |
+|---|---|
+| Admin | Manage admin, doctor, and patient accounts/profiles; view and delete records according to controller/service rules |
+| Doctor | Manage doctor profile, view relevant schedules, mark appointments, create/update reports, and exchange messages |
+| Patient | Register, manage own profile, book/cancel/reschedule appointments, and exchange messages |
 
-  
-### 🔸 ER Model  
-<img src="schemas/ER diagram.png" alt="ER Diagram" width="700"/>
+## Getting Started
 
----
+> **Docker status:** the repository does not currently contain a `Dockerfile`, `docker-compose.yml`, or Compose service configuration. The following guide uses the verified local .NET/PostgreSQL workflow.
 
-### 🔸 Relational Schema  
-<img src="schemas/Relational.png" alt="Relational Model" width="700"/>
+### Prerequisites
 
-## 📌 Project Overview
-This web application serves as a **Cardiology Department Information System**, aiming to enhance healthcare operations through digital transformation. In **Phase 1**, we focused on building the foundational features, including authentication, registration, and patient profile management with a responsive user interface.
+- .NET SDK 9.0
+- PostgreSQL 14 or newer, or a PostgreSQL-compatible hosted database
+- PostgreSQL connection credentials
+- Visual Studio 2022 or the .NET CLI
+- A static-file server or VS Code Live Server for the HTML frontend
 
----
+### Environment configuration
 
+The repository has no `.env.example` file. Configure the ASP.NET Core settings in `appsettings.json`, `appsettings.Development.json`, or environment variables.
 
-## ✅  Implemented Features
+Create a local environment file for documentation/PowerShell use:
 
-### 🔹1. User Interface Pages
-- **Homepage**: Welcoming interface with department overview and navigation options
-- **Login Page**:Role-based secure login for patients, doctors, and admins 
-- **Registration Page**: Multi-step form for new patient accounts
-- **Profile Page**: Detailed view of patient information with edit capabilities
+```powershell
+New-Item -Path .env -ItemType File -Force
+```
 
-### 🔹2. Core Functionalities
-- **User Authentication System**
-  - Role-based login (Patient/Doctor/Admin)
-  - Secure password handling
-- **Patient Profile Management**
-  - Personal information section
-  - Medical history tracking
-  - Contact details management
-  - Family and emergency contact information
-- **Responsive Design**
-  - Mobile-friendly layouts
-  - Consistent styling across pages
+The equivalent settings are:
 
----
-## 💻 Technical Implementation
+```dotenv
+# PostgreSQL
+ConnectionStrings__DefaultConnection=Host=localhost;Port=5432;Username=example_user;Password=example_password;Database=Cardiology_Department_DataBase
 
-### Frontend
-- HTML5/CSS3 for page structure and styling
-- Bootstrap framework for responsive design
-- JavaScript for interactive elements
-- Form validation for data integrity
+# JWT
+Jwt__Key=change-me-with-at-least-32-random-characters
+Jwt__Issuer=http://localhost:5011
+Jwt__Audience=http://localhost:5011
+Jwt__ExpiryInMinutes=120
 
-### Backend 
-- Custom **ER model** and **Relational Schema** tailored to cardiology data requirements 
-- User authentication system planned
-- API endpoints outlined for future development
----
+# ASP.NET Core
+ASPNETCORE_ENVIRONMENT=Development
+ASPNETCORE_URLS=http://localhost:5011
+ASPNETCORE_HTTPS_PORTS=7028
+AllowedHosts=*
+```
 
-## 🖼️ Our Web  
+Never commit real database passwords or JWT signing keys. Replace the placeholder key with a long random value. The CORS policy already allows local frontend origins on ports `3000`, `3002`, `5501`, and `5502`.
 
-### 🔸 Homepage  
-<img src="readme images/Home page.png " alt="Homepage" width="700"/>
+### Database setup
 
----
+Restore and apply migrations from the backend project:
 
-### 🔸 Login Page  
-<img src="readme images/Login page.png" alt="Login Page" width="700"/>
+```powershell
+cd D:\projects\Cardiology-Department-System\BackEnd\Caridology-Department-System\Caridology-Department-System
+dotnet tool restore
+dotnet restore
+dotnet ef database update
+```
 
----
+The migrations seed:
 
-### 🔸 Registration Process  
-**Step 1 – Personal Information**  
-<img src="readme images/register-01.png" alt="Registration Step 1" width="700"/>
+- Roles: `Admin`, `Doctor`, `Patient`
+- Base statuses: `Active`, `Inactive`, `Deleted`, `Pending`
 
-**Step 2 – Account Information**  
-<img src="readme images/register-02.png" alt="Registration Step 2" width="700"/>
+Appointment operations also require `Confirmed`, `Postponed`, `Cancelled`, `Completed`, and `Missed` status rows. Add them to the database when initializing a database that does not already contain these values.
 
-**Step 3 – Contact Information**  
-<img src="readme images/register-03.png" alt="Registration Step 3" width="700"/>
+### Build and launch
 
----
+```powershell
+cd D:\projects\Cardiology-Department-System\BackEnd\Caridology-Department-System\Caridology-Department-System
+dotnet run --launch-profile http
+```
 
-### 🔸 Patient Profile  
-<img src="readme images/Profile page.png" alt="Patient Profile" width="700"/>
+The HTTP profile listens at `http://localhost:5011`; the HTTPS profile listens at `https://localhost:7028` and also exposes HTTP at `5011`.
 
+For a static frontend server:
 
----
+```powershell
+cd D:\projects\Cardiology-Department-System\Frontend
+# VS Code Live Server: open index.html and serve this folder
+```
 
-## 🔧 Backend Architecture
+The frontend JavaScript currently contains a hard-coded hosted API URL. To use the local API, update the `API_BASE_URL` values in [`Login.js`](Frontend/assets/js/Login.js) and the `fetch` URLs in [`register.js`](Frontend/assets/js/register.js) and [`patientprofile.js`](Frontend/assets/js/patientprofile.js) to `http://localhost:5011/api`.
 
-### Technology Stack
-- **.NET Framework**: Robust backend logic and API development
-- **JWT Authentication**: Secure token-based authentication system
-- **Neon PostgreSQL**: Cloud-native, scalable database solution
-- **RESTful API**: Comprehensive endpoints for all system operations
+Useful checks:
 
-### Security Features
-- **Role-Based Access Control**: Separate authentication for Patients, Doctors, and Admins
-- **Password Complexity Requirements**: Enforced strong password policies
-- **JWT Token Authorization**: Secure API access with Bearer tokens
-- **Data Validation**: Comprehensive input validation and sanitization
+```powershell
+curl http://localhost:5011/swagger/v1/swagger.json
+```
 
-### Database Design
-- Custom **ER model** tailored for cardiology department operations
-- **Relational Schema** optimized for healthcare data management
-- Support for patient medical records, appointment scheduling, and communication
+Open `http://localhost:5011/` for Swagger UI. Open `http://localhost:7028/` for the HTTPS launch profile.
 
----
+### Exposed services and ports
 
-## 📚 API Documentation
+| Service | Host port | Local URL |
+|---|---:|---|
+| ASP.NET HTTP API | 5011 | `http://localhost:5011` |
+| ASP.NET HTTPS API | 7028 | `https://localhost:7028` |
+| Swagger UI | 5011 / 7028 | `/` on the API host |
+| Swagger JSON | 5011 / 7028 | `/swagger/v1/swagger.json` |
+| Static frontend | selected by Live Server or local server | typically `http://127.0.0.1:5501` |
+| PostgreSQL | 5432 | local PostgreSQL instance or configured hosted database |
 
-### Base Configuration
-- **Base URL**: `/api`
-- **Authentication**: Bearer Token (JWT)
-- **Content Types**: `application/json`, `multipart/form-data`
+## How to Use the System
 
-### User Role Categories
+### Initial login and bootstrap
 
-#### 🔴 Admin Operations
-Complete system administration capabilities including user management, profile oversight, and system configuration.
+The repository does not seed a default admin, doctor, or patient account and does not force an onboarding password-change flow. Bootstrap identities through the API:
 
-#### 🔵 Doctor Operations  
-Medical staff functionalities including patient management, appointment handling, profile updates, and communication tools.
+1. Create an admin with `POST /api/Admin/CreateAdmin`.
+2. Create a doctor with `POST /api/Doctor/CreateDoctor`.
+3. Register a patient through `POST /api/Patient/Register` or the registration page.
 
-#### 🟢 Patient Operations
-Patient-centered services including registration, profile management, appointment booking, and medical record access.
+Passwords must contain at least eight characters and include lowercase, uppercase, digit, and special-character characters.
 
-#### 🟡 Message System
-Secure communication platform between doctors and patients with full conversation history and message management.
+### End-to-end workflow
 
-#### 🗓️ Appointment Management
-Comprehensive appointment system supporting booking, rescheduling, cancellation, and status tracking.
+1. Open `Frontend/index.html` or serve the [`Frontend/`](Frontend/) folder.
+2. Open `login.html` and select the Patient, Doctor, or Admin role.
+3. Submit the email and password. The API returns a `Token` and role-specific user object.
+4. Keep the token in `Authorization: Bearer <token>` for protected operations.
+5. For a patient:
+   - Register at `register.html` with personal, contact, family, medical, insurance, and optional photo fields.
+   - Open `patientprofile.html` to retrieve/update profile information.
+   - Use `GET /api/Doctor/DoctorsList` to identify a doctor.
+   - Call `POST /api/Appointment/BookAppointment` with a future valid slot and doctor ID.
+   - Retrieve the day’s appointments with `GET /api/Appointment/GetAppointments?RequestedDate=...`.
+   - Reschedule or cancel through the corresponding appointment endpoints.
+6. For a doctor:
+   - Login with a doctor account.
+   - View assigned appointments.
+   - Mark a scheduled appointment as completed or missed after its time.
+   - Call `POST /api/Report/CreateReport` for a completed appointment.
+7. For an administrator:
+   - Login with an admin account.
+   - Create and manage doctor/admin accounts or retrieve paginated user lists.
+8. For communication:
+   - Use `POST /api/Message/SendMessage?reciverID=<id>` with JSON text content.
+   - Retrieve the conversation with `GET /api/Message/GetMessages?patientid=<id>&doctorid=<id>`.
+   - Use `DELETE /api/Message/Delete?messageId=<id>` for authorized soft deletion.
 
----
-
-## 🔗 Core API Endpoints
-
-### Authentication & Profile Management
-
-| HTTP Method | Endpoint | Description | Access Level |
-|-------------|----------|-------------|--------------|
-| POST | `/api/Patient/Login` | Patient authentication | Patient |
-| POST | `/api/Doctor/Login` | Doctor authentication | Doctor |
-| POST | `/api/Admin/Login` | Admin authentication | Admin |
-| POST | `/api/Patient/Register` | New patient registration | Patient/Admin |
-| GET | `/api/Patient/Profile` | Retrieve patient profile | All Authenticated |
-| PUT | `/api/Patient/UpdateProfile` | Update patient information | Patient |
-| GET | `/api/Doctor/Profile` | Retrieve doctor profile | All Authenticated |
-| PUT | `/api/Doctor/UpdateProfile` | Update doctor information | Doctor |
-| POST | `/api/Doctor/CreateDoctor` | Create new doctor account | Admin |
-
-### Appointment System
-
-| HTTP Method | Endpoint | Description | Access Level |
-|-------------|----------|-------------|--------------|
-| POST | `/api/Appointment/BookAppointment` | Schedule new appointment | Patient |
-| GET | `/api/Appointment/GetAppointments` | Retrieve appointments by date | All Authenticated |
-| GET | `/api/Appointment/GetAppointment` | Get specific appointment | All Authenticated |
-| POST | `/api/Appointment/RescheduleAppointment` | Modify appointment time | Patient |
-| POST | `/api/Appointment/CancelAppointment` | Cancel existing appointment | Patient |
-| POST | `/api/Appointment/MarkAppointment` | Mark as completed/missed | Doctor |
-
-### Communication System
-
-| HTTP Method | Endpoint | Description | Access Level |
-|-------------|----------|-------------|--------------|
-| GET | `/api/Message/GetMessages` | Retrieve conversation history | Patient/Doctor |
-| POST | `/api/Message/SendMessage` | Send message to user | Patient/Doctor |
-| DELETE | `/api/Message/Delete` | Remove specific message | Message Owner |
-
-### Medical Report System
-
-| HTTP Method | Endpoint | Description | Access Level |
-|-------------|----------|-------------|--------------|
-| POST | `/api/Report/CreateReport` | Create new medical report | Doctor |
-| POST | `/api/Report/UpdateReport` | Update existing report | Doctor |
-| GET | `/api/Report/GetReport` | Retrieve report by appointment ID | All Authenticated |
-
-### Administrative Functions
-
-| HTTP Method | Endpoint | Description | Access Level |
-|-------------|----------|-------------|--------------|
-| GET | `/api/Admin/AdminProfilesList` | List all admin profiles | Admin |
-| GET | `/api/Doctor/DoctorProfilesList` | List all doctor profiles | All Authenticated |
-| GET | `/api/Patient/PatientProfilesList` | List all patient profiles | Admin/Doctor |
-| POST | `/api/Admin/CreateAdmin` | Create new admin account | Admin |
-| DELETE | `/api/Admin/Delete` | Remove admin account | Admin |
-
----
-
-## 🔒 Security & Validation
-
-### Password Requirements
-- **Length**: 8-100 characters
-- **Complexity**: Must include lowercase, uppercase, digit, and special character
-- **Pattern**: `^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\da-zA-Z]).{8,}$`
-
-### Data Validation Rules
-- **Email Format**: Standard email validation with 100 character limit
-- **Phone Numbers**: Egyptian mobile format (`^(?:\+20|0)?1[0125]\d{8}$`)
-- **Names**: 2-50 character limit with pattern validation
-- **Medical Data**: Structured formats for blood types, allergies, medications
-- **Appointment Constraints**: Future dates only, no time slot conflicts
-
-### Role-Based Security
-- **Patient Access**: Profile management, appointment booking, messaging
-- **Doctor Access**: Patient lists, appointment management, medical records, messaging
-- **Admin Access**: Full system administration, user management, reporting
-
----
-
-## 📊 System Capabilities
-
-### Patient Management
-- Comprehensive registration with medical history
-- Profile updates with photo upload support
-- Emergency contact and family information
-- Insurance policy management
-- Medical record tracking (allergies, medications, surgeries)
-
-### Appointment System
-- Real-time availability checking
-- Multi-status tracking (Confirmed, Cancelled, Postponed, Completed, Missed)
-- Automated conflict prevention
-- Rescheduling and cancellation workflows
-
-### Communication Platform
-- Secure doctor-patient messaging
-- Message history preservation
-- File attachment support 
-- Real-time notification system 
-
-### Medical Report System
-- Doctor-created medical reports linked to appointments
-- Report creation and update functionality
-- Appointment-based report retrieval
-- Secure access control for sensitive medical data
-
-### Administrative Tools
-- User role management
-- Profile oversight and editing
-- System-wide search functionality
-- Pagination for large datasets
-- Comprehensive audit trails
-
----
-
-### 👥 Team Members
-
-| Name                        |
-|-----------------------------|
-| Alhussien Ayman Hanafy      |
-| Ahmed Loay Elsayyed         |
-| Suhila Tharwat Elmasry      |
-| Mai Mahmoud Mohamed         |
-| Muhammad Khaled Abdalhameed |
+## Documentation
+
+- Detailed API examples: [`documents/API.md`](documents/API.md)
+- Database diagrams: [`schemas/ER diagram.png`](schemas/ER%20diagram.png) and [`schemas/Relational.png`](schemas/Relational.png)
